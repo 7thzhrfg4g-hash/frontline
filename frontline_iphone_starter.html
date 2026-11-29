@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111c2b">
+<title>Frontline — стратегічний симулятор</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0b1320;--panel:#152235;--line:#2a3a50;--muted:#9aabc0;--green:#6dcc9e;--blue:#80b5f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf3fa;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:19px 17px 15px;background:#111d2d;border-bottom:1px solid var(--line)}
+.kicker{font-size:10px;letter-spacing:1.6px;color:var(--green);font-weight:800}h1{font-size:25px;margin:6px 0 3px}header p{font-size:12px;color:var(--muted);margin:0}
+main{max-width:850px;margin:auto;padding:12px}
+.notice{font-size:12px;line-height:1.5;color:#ead7a7;background:#2a251b;border:1px solid #5b4d2d;padding:11px 12px;border-radius:12px;margin-bottom:11px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:11px}.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px}
+.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{display:block;font-size:23px;margin-top:4px}.green{color:var(--green)}.blue{color:var(--blue)}
+#map{height:48vh;min-height:320px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.panel{margin-top:11px}.panel h2{font-size:15px;margin:0 0 10px}
+#picked{font-size:13px;color:var(--muted);line-height:1.5}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+button{min-height:44px;padding:10px;border-radius:11px;border:1px solid #3a536e;background:#263d57;color:#f4f7fb;font-size:13px;font-weight:650}
+button:active{background:#365575}.secondary{background:#1b2a3d}
+#log{font-size:12px;line-height:1.6;color:var(--muted);white-space:pre-line}
+footer{text-align:center;color:#71839a;font-size:10px;padding:16px 4px}
+.leaflet-control-attribution{font-size:9px!important}
+@media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}#map{height:62vh}}
+</style>
+</head>
+<body>
+<header><div class="kicker">СТРАТЕГІЧНИЙ СИМУЛЯТОР</div><h1>Frontline</h1><p>Навчальна гра на географічній карті України</p></header>
+<main>
+<div class="notice">У грі використовується реальна географія, але всі сценарії та показники умовні. Це не карта бойових дій: тут немає актуальних позицій, лінії фронту, військових цілей чи бойових наказів.</div>
+<div class="stats">
+ <div class="stat"><small>Готовність громад</small><strong class="green" id="readiness">68%</strong></div>
+ <div class="stat"><small>Гуманітарні запаси</small><strong id="aid">54%</strong></div>
+ <div class="stat"><small>Евакуаційна готовність</small><strong class="blue" id="evac">73%</strong></div>
+ <div class="stat"><small>Відновлення</small><strong id="recovery">42%</strong></div>
+</div>
+<div id="map"></div>
+<section class="panel">
+<h2>Обрана точка на карті</h2>
+<div id="picked">Натисни на карту, щоб вибрати місце для навчального сценарію.</div>
+<div class="actions">
+<button onclick="improve('aid',6,'Гуманітарну підтримку покращено.')">Гуманітарна допомога +</button>
+<button onclick="improve('evac',6,'Готовність евакуаційних пунктів покращено.')">Евакуація +</button>
+<button onclick="improve('recovery',6,'Відновлення цивільних послуг покращено.')">Відновлення +</button>
+<button onclick="improve('readiness',6,'Готовність громади покращено.')">Готовність громади +</button>
+</div>
+</section>
+<section class="panel"><h2>Журнал симуляції</h2><div id="log">Сценарій розпочато. Обери точку на карті та цивільний напрямок для розвитку.</div><button class="secondary" style="width:100%;margin-top:10px" onclick="resetGame()">Скинути гру</button></section>
+<footer>Карта © OpenStreetMap contributors · Показники вигадані · Frontline Demo</footer>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([48.8,31.2],6);
+L.control.zoom({position:'topright'}).addTo(map);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+ maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+let chosen=null, game={readiness:68,aid:54,evac:73,recovery:42}, notes=[];
+map.on('click',e=>{
+ chosen=e.latlng;
+ document.getElementById('picked').textContent='Вибрана географічна точка: '+e.latlng.lat.toFixed(3)+', '+e.latlng.lng.toFixed(3)+'. Обери цивільний напрямок нижче.';
+});
+function draw(){Object.keys(game).forEach(k=>document.getElementById(k).textContent=game[k]+'%')}
+function improve(key,delta,message){
+ if(!chosen){document.getElementById('picked').textContent='Спочатку натисни на карту, щоб вибрати точку.';return;}
+ game[key]=Math.min(100,game[key]+delta);draw();
+ const item=message+' Точка: '+chosen.lat.toFixed(3)+', '+chosen.lng.toFixed(3);
+ notes.unshift('• '+item);
+ document.getElementById('log').textContent=notes.slice(0,8).join('\n');
+ L.circleMarker(chosen,{radius:7,color:'#6dcc9e',fillColor:'#6dcc9e',fillOpacity:.85}).addTo(map).bindPopup('Навчальна позначка: цивільний сценарій');
+ document.getElementById('picked').textContent='Сценарій оновлено для вибраної точки.';
+}
+function resetGame(){game={readiness:68,aid:54,evac:73,recovery:42};notes=[];draw();document.getElementById('log').textContent='Гру скинуто. Почни новий навчальний сценарій.';document.getElementById('picked').textContent='Натисни на карту, щоб вибрати місце.';}
+draw();
+</script>
+</body>
+</html>
